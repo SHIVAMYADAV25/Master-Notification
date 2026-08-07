@@ -1,7 +1,8 @@
 {
   "expo": {
-    "name": "water-reminder",
+    "name": "Water Reminder",
     "slug": "water-reminder",
+    "scheme": "waterreminder",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -27,7 +28,20 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-router"
-    ]
+      "expo-router",
+      [
+        "expo-notifications",
+        {
+          "icon" : "./assets/notification-icon.png",
+          "color" : "#2196F3"
+        }
+      ]
+    ],
+    "android":{
+      "package" : "com.yourname.waterreminder"
+    },
+    "ios":{
+      "bundleIdentifier": "com.yourname.waterreminder"
+    }
   }
 }
