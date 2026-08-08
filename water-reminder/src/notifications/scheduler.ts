@@ -1,4 +1,5 @@
 import * as Notification from "expo-notifications";
+import { clearActiveReminder, getActiveReminder, saveActiveReminder, StoredReminder } from "../storage/reminderStore";
 
 
 export async function scheduleOneTimeReminder(seconds:number):Promise<string> {
@@ -62,9 +63,14 @@ export async function scheduleRepeatingReminder(intervalSeconds:number):Promise<
         );
     }
 
-    if(activeRepeatingReminderId){
-        await cancelNotification(activeRepeatingReminderId);
-        activeRepeatingReminderId = null;
+    // if(activeRepeatingReminderId){
+    //     await cancelNotification(activeRepeatingReminderId);
+    //     activeRepeatingReminderId = null;
+    // }
+
+    const existing = await getActiveReminder();
+    if(existing){
+        await Notification.cancelScheduledNotificationAsync(existing.notificationId);
     }
 
 
@@ -83,17 +89,45 @@ export async function scheduleRepeatingReminder(intervalSeconds:number):Promise<
             repeats : true
         },
     });
-    activeRepeatingReminderId = identifier;
+    // activeRepeatingReminderId = identifier;
+    await saveActiveReminder({intervalSeconds,notificationId : identifier})
     console.log(
         `[Scheduler] Repeating reminder scheduled every ${intervalSeconds}s: ${identifier}`
     );
     return identifier;
 }
 
+type StoredReminderResult = {intervalSeconds : number;notificationId : string} | null
+
+export async function reconcileActiveReminder():Promise<StoredReminderResult> {
+    const saved = await getActiveReminder();
+    if (!saved) return null;
+
+    const scheduled = await Notification.getAllScheduledNotificationsAsync();
+    const StillExists = scheduled.some(
+        (n) => n.identifier === saved.notificationId
+    );
+
+    if(!StillExists){
+        // Our record says "active," but the OS disagrees — trust the OS,
+        // clean up the stale record.
+        console.warn(
+        '[Scheduler] Saved reminder not found in OS schedule — clearing stale state.'
+        );
+        await clearActiveReminder();
+        return null;
+    }
+
+    return saved;
+}
+
+
+
 export async function cancelRepeatingReminder() : Promise<void> {
-    if(activeRepeatingReminderId){
-        await Notification.cancelScheduledNotificationAsync(activeRepeatingReminderId);
-        activeRepeatingReminderId = null;
+    const existing = await getActiveReminder();
+    if(existing){
+        await Notification.cancelScheduledNotificationAsync(existing.notificationId);
+        // activeRepeatingReminderId = null;
     }
     
     // console.log(`[Scheduler] Cancelled: ${identifier}`); 
@@ -102,6 +136,16 @@ export async function cancelRepeatingReminder() : Promise<void> {
 
 
 
-export function isRepeatingReminderActive():boolean{
-    return activeRepeatingReminderId != null;
+// export function isRepeatingReminderActive():boolean{
+//     return activeRepeatingReminderId != null;
+// }
+
+export async function listScheduledNotification():Promise<Notification.NotificationRequest[]> {
+    const scheduled = await Notification.getAllScheduledNotificationsAsync();
+    console.log(`[Scheduler] ${scheduled.length} notification(s) scheduled:`);
+
+    scheduled.forEach((n)=>
+    console.log(`  - ${n.identifier}: "${n.content.title}"`, n.trigger)
+)
+    return scheduled
 }

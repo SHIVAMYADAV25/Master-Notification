@@ -3,6 +3,7 @@ import {Stack, useRouter} from "expo-router";
 import { configureAndriodChannel, configureNotificationHandler } from '../src/notifications/handler';
 import * as Notifications from "expo-notifications"
 import { addReceviedListener, addResponseListener, getInitialNotificationResponse } from '../src/notifications/listeners';
+import { reconcileActiveReminder } from '../src/notifications/scheduler';
 
 
 const RootLayout = () => {
@@ -14,6 +15,7 @@ const RootLayout = () => {
     useEffect(() => {
         configureNotificationHandler();
         configureAndriodChannel();
+        reconcileActiveReminder();
 
         // this is a listener Tell me whenever a notification ARRIVES
         recievedSubscription.current = addReceviedListener((notification) => {
